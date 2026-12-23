@@ -1,128 +1,247 @@
 # weber-profile-backend
 
-The backend service for [portfolio-v2](https://tweber92.github.io/). A Cloudflare Worker that manages database provisioning, schema synchronization, and rate limiting for the frontend carousel.
+A Cloudflare Worker that provides the profile projects used by [Tad Weber's portfolio](https://tweber92.github.io/). It reads project data from Postgres, stores synchronized schema snapshots in OORT S3-compatible storage, and serves those snapshots to the frontend.
 
----
+## Features
 
-## What this is
+- Fetches project schema snapshots from OORT
+- Synchronizes project table data from Postgres through Cloudflare Hyperdrive
+- Recreates and seeds the supported project databases
+- Provides HTTP Basic authentication for direct schema uploads
+- Applies per-IP rate limiting to project reads
+- Automatically resets and synchronizes the databases at midnight UTC
+- Supports Cloudflare deployment and local Wrangler development
 
-The frontend portfolio treats the DOM as a database and orchestrates multiple live backends. For that runtime to work, it needs a fast, reliable way to bootstrap the schema for each project without waiting for cold starts on Render.
+## Supported Projects
 
-This Worker serves two roles:
-1. **Schema Delivery:** Reads the current state of the live Postgres databases and caches the table schemas as JSON files in OORT (IPFS).
-2. **Database Management:** Executes SQL scripts to seed or reset the databases when needed.
+| Project name | Postgres schema | Tables |
+|---|---|---|
+| `authors-novels` | `author_novel` | `authors`, `novels` |
+| `cab-booking` | `cab_booking` | `cabs`, `bookings` |
+| `maven-library` | `library` | `members`, `books` |
+| `spring-security` | `security` | `customers` |
 
-Because Cloudflare Workers have zero cold-start, the frontend gets instant schema definitions even when the underlying Render applications are asleep.
+Project names and table definitions are configured in [ProjectTables.js](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-enum/ProjectTables.js).
 
----
-
-## Architecture at a glance
-
-The backend follows the same layered architecture as the frontend:
+## Architecture
 
 ```text
-Worker (index.js)
- └── Proxy (functions/)
-      ├── getProject   → ProjectController
-      ├── postProject  → ProjectController
-      ├── putProject   → ProjectController
-      └── reset        → Resets DBs
+Cloudflare Worker
+  └── Request Router
+      ├── Project routes
+      ├── Reset route
+      └── Scheduled cron handler
            ↓
-      ProjectService (Business Logic)
+      Controllers
            ↓
-      ProjectRepository (Reads DB, Writes OORT)
+      Services
            ↓
-      OORTStorageClient (S3-Compatible API)
+      Repositories
+           ├── Hyperdrive-backed Postgres
+           └── OORT S3-compatible storage
 ```
 
----
+Main components:
 
-## Key Components
+- [Main.js](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/Main.js) builds the application dependencies
+- [weber-profile-controller/](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-controller) orchestrates requests
+- [weber-profile-service/](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-service) contains business logic
+- [weber-profile-repository/](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-repository) reads and writes OORT objects
+- [OORTStorageClient.js](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-client/OORTStorageClient.js) wraps the AWS SDK S3 client
+- [ProjectTables.js](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-enum/ProjectTables.js) defines supported projects and columns
+- [resources/schemas/](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/resources/schemas) contains the Postgres reset and seed scripts
 
-### `src/weber-profile-service`
-The service layer coordinates the flow:
-1. Looks up the table config for a given project name.
-2. Connects to the Hyperdrive-backed Postgres instance.
-3. Runs `SELECT` queries to get the live data.
-4. Wraps the data into schema objects (matching the frontend DTO shapes).
-5. Pushes the schema to OORT for the frontend to consume.
+## API
 
-### `src/resources/schemas`
-Contains the raw SQL scripts used to initialize and seed the databases. These run via the `reset.js` proxy function and set up the `author_novel`, `cab_booking`, `maven_library`, and `spring_security` schemas.
+All API responses use JSON and include the configured CORS headers.
 
-### `src/weber-profile-client/OORTStorageClient.js`
-An S3-compatible client wrapper for OORT storage. It handles `PutObject` and `GetObject` commands, ensuring schemas are stored with `ContentType: "application/json"` so the frontend can parse them directly.
+### Get a project schema
 
-### Rate Limiting
-The Worker includes a `RateLimitController` and `RateLimitRepository` to prevent abuse of the database provisioning endpoints, ensuring the backend doesn't inadvertently hammer the Render databases during heavy traffic.
+```http
+GET /api/v1/project?projectName=authors-novels
+```
 
----
+This endpoint reads `schemas/<projectName>.json` from OORT.
 
-## API Endpoints
+It is restricted to the following Origins:
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1/project?projectName=<name>` | Fetch the current schema JSON for a project from OORT. |
-| `PUT` | `/api/v1/project` | Reads live data from Postgres, writes the updated schema to OORT. (Idempotent) |
-| `POST` | `/api/v1/project` | Accepts a schema payload, writes it directly to OORT, Authenticated Basic 64. |
-| `PUT` | `/api/v1/reset` | Drops and recreates the database tables, then re-syncs the OORT schemas. |
+- `http://localhost:5500`
+- `https://tweber92.github.io`
 
-*(Note: The PUT `/api/v1/project` endpoint is unauthenticated because it is idempotent — it can only refresh an existing schema object at a fixed pointer — it cannot create, delete, or enumerate. Repeated calls converge to the same state).*
+Project reads are limited to 20 requests per IP within a 60-second rolling window.
 
----
+### Synchronize a project from Postgres
 
-## Why it's built this way
+```http
+PUT /api/v1/project
+Content-Type: application/json
 
-> **Warm cache for cold starts.**
-> Render applications sleep. Cloudflare Workers don't. By storing the schema shapes in OORT via a Worker, the frontend can build the UI frame instantly while waiting for the Render API to wake up.
+{
+  "projectName": "authors-novels"
+}
+```
 
-> **Hyperdrive for connection pooling.**
-> The Worker uses Cloudflare Hyperdrive to connect to Postgres. This avoids exhausting database connections from edge isolates and keeps query latency low.
+The Worker connects to Postgres through Hyperdrive, reads the configured tables, wraps the rows in schema objects, and writes `schemas/authors-novels.json` to OORT.
 
-> **SQL as a first-class citizen.**
-> The schema files (`authors-novels.sql`, etc.) live in the repo alongside the code. The reset flow is reproducible, and the schema is the single source of truth for both Postgres and the OORT cache.
+Supported project names are required to match [ProjectTables.js](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/src/weber-profile-enum/ProjectTables.js).
 
----
+### Upload a project schema directly
 
-## Run locally
+```http
+POST /api/v1/project
+Authorization: Basic <base64-username-password>
+Content-Type: application/json
+
+{
+  "projectName": "authors-novels",
+  "schemaData": [
+    {
+      "name": "authors",
+      "columns": ["id", "name"],
+      "rows": []
+    }
+  ]
+}
+```
+
+The Basic authentication credentials must match `BASIC_ADMIN` and `BASIC_PASS`.
+
+### Reset all project databases
+
+```http
+PUT /api/v1/reset
+```
+
+This endpoint:
+
+1. Drops and recreates each supported database schema
+2. Seeds the reset SQL scripts
+3. Synchronizes all four projects back to OORT
+
+The reset is also triggered automatically by the configured daily cron.
+
+## Scheduled Synchronization
+
+[wrangler.toml](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/wrangler.toml) schedules the reset and synchronization handler for:
+
+```text
+0 0 * * *
+```
+
+This is midnight UTC daily.
+
+## Configuration
+
+Configure the following Cloudflare Worker bindings and secrets.
+
+### Wrangler binding
+
+```toml
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "<your-hyperdrive-id>"
+```
+
+### Required Worker variables
+
+| Name | Purpose |
+|---|---|
+| `HYPERDRIVE` | Cloudflare Hyperdrive binding providing the Postgres connection string |
+| `FULA_JWT` | Authentication token used by the OORT S3 client |
+| `OORT_BUCKET_2` | OORT bucket used for schema and rate-limit objects |
+| `BASIC_ADMIN` | Username accepted by the POST project route |
+| `BASIC_PASS` | Password accepted by the POST project route |
+
+Set secrets from the repository root:
 
 ```bash
-# Install dependencies
-npm install
-
-# Start the local dev server
-npx wrangler dev
-
-# Deploy to Cloudflare
-npx wrangler deploy
+npx wrangler secret put FULA_JWT
+npx wrangler secret put OORT_BUCKET_2
+npx wrangler secret put BASIC_ADMIN
+npx wrangler secret put BASIC_PASS
 ```
 
----
+Do not commit credentials or Worker secrets.
+
+## Local Development
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the Cloudflare Worker locally:
+
+```bash
+npm run dev
+```
+
+Or run Wrangler directly:
+
+```bash
+npx wrangler dev
+```
+
+Deploy manually:
+
+```bash
+npm run deploy
+```
+
+### Running the scheduled reset locally
+
+```bash
+npm run test:scheduled
+```
+
+Wrangler's test-scheduled mode verifies the scheduled reset handler.
+
+## Tests
+
+Run the Node unit tests:
+
+```bash
+npm run test:unit
+```
+
+The current unit suite covers the project service and repository behavior in [ProjectService.test.js](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/tests/ProjectService.test.js).
+
+## Deployment
+
+The [deploy workflow](/C:/Dev/JavaScriptProjects/Backend/weber-profile-backend/.github/workflows/deploy.yml) deploys the Worker whenever changes are pushed to `main`.
+
+The workflow requires these GitHub Actions secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+Worker bindings and runtime secrets must be configured in Cloudflare separately.
 
 ## Repository Layout
 
 ```text
 weber-profile-backend/
+├── .github/
+│   └── workflows/
+│       └── deploy.yml
 ├── src/
-│   ├── resources/schemas/       # SQL seeding scripts
-│   ├── weber-profile-client/    # OORT S3 client
-│   ├── weber-profile-controller/# Request orchestrators
-│   ├── weber-profile-entity/    # Data models
-│   ├── weber-profile-enum/      # Project configs
-│   ├── weber-profile-exception/ # Error handling
-│   ├── weber-profile-repository/# DB reads, OORT writes
+│   ├── resources/schemas/       # Postgres reset and seed SQL
+│   ├── weber-profile-client/    # OORT S3-compatible client
+│   ├── weber-profile-controller/# HTTP request orchestration
+│   ├── weber-profile-entity/    # Project response shape
+│   ├── weber-profile-enum/      # Supported project/table configuration
+│   ├── weber-profile-exception/ # Typed application errors
+│   ├── weber-profile-repository/# OORT storage access
 │   ├── weber-profile-service/   # Business logic
-│   ├── weber-profile-utilities/ # Logger
-│   └── Main.js                  # Dependency injection root
-├── weber-profile-proxy/
-│   └── functions/               # Route handlers (get, put, reset)
+│   ├── weber-profile-utilities/ # Logging
+│   └── Main.js                  # Dependency composition
 ├── tests/
 │   └── ProjectService.test.js
-├── local-server.js              # Local proxy for dev
-├── wrangler.toml                # Worker config
-└── package.json
+├── weber-profile-proxy/
+│   ├── functions/               # Route handlers
+│   └── index.js                 # Worker fetch and scheduled handlers
+├── package.json
+├── package-lock.json
+└── wrangler.toml
 ```
-
----
-
-<p align="center"><em>Instant schema delivery, even when the backend is asleep.</em></p>
