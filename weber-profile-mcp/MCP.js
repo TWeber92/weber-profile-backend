@@ -4,15 +4,22 @@ import { APIClient } from "../src/weber-profile-client/APIClient";
 import { Repository } from "./mcp-repository/Repository";
 import { Service } from "./mcp-service/Service";
 import { Controller } from "./mcp-tools/Controller";
+import { ConversationRepository } from "../src/weber-profile-repository/ConversationRepository";
+import { OORTStorageClient } from "../src/weber-profile-client/OORTStorageClient";
+import { ConversationService } from "../src/weber-profile-service/ConversationService";
+import { ConversationController } from "../src/weber-profile-controller/ConversationController";
 
 export class MCP {
   #controllers = {};
   #clients = {};
   #MCPServer;
   #MCPClient;
-  constructor() {
+  #storage;
+  constructor(env) {
+    this.#storage = new OORTStorageClient(env.FULA_JWT, env.OORT_BUCKET_2);
     this.#buildClients();
     this.#controllers.tools = this.#buildTools();
+    this.#controllers.converstaion = this.#buildConversation();
     this.#MCPServer = this.#createServer();
     this.#MCPClient = this.#createClient();
   }
@@ -45,6 +52,11 @@ export class MCP {
     const repo = new Repository(this.#clients.github);
     const service = new Service(repo);
     return new Controller(service);
+  }
+  #buildConversation() {
+    const repo = new ConversationRepository(this.#storage);
+    const service = new ConversationService(repo);
+    return new ConversationController(service);
   }
   #registerTools() {
     const tools = this.#controllers.tools;
