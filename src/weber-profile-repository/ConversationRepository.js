@@ -6,10 +6,10 @@ export class ConversationRepository {
   #storage;
 
   
-  async getSchema(key) {
+  async getConversation(key) {
     return await this.#storage.getObject(key);
   }
-  async putSchema(key, data) {
+  async putConversation(key, data) {
     return await this.#storage.putObject(key, data);
   }
 }
