@@ -8,7 +8,7 @@ export class ConversationService {
     this.#repo = repo;
   }
 
-  async getConverstationThread(conversationId) {
+  async getConversationThread(conversationId) {
     if (!conversationId)
       Logger.throw(
         new ParameterError("conversationId is required."),
@@ -18,7 +18,7 @@ export class ConversationService {
     return (await this.#repo.getConversation(key)) ?? [];
   }
 
-  async getConverstationState(conversationId) {
+  async getConversationState(conversationId) {
     if (!conversationId)
       Logger.throw(
         new ParameterError("conversationId is required."),
@@ -28,7 +28,7 @@ export class ConversationService {
     return await this.#repo.getConversation(key);
   }
 
-  async putConverstationThread(conversationId, entries) {
+  async putConversationThread(conversationId, entries) {
     if (!conversationId || !entries)
       Logger.throw(
         new ParameterError("conversationId and entries are required."),
@@ -44,7 +44,7 @@ export class ConversationService {
     return updatedThread;
   }
 
-  async putConverstationState(conversationId, updates) {
+  async putConversationState(conversationId, updates) {
     if (!conversationId || !updates)
       Logger.throw(
         new ParameterError("conversationId and updates are required."),
