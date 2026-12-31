@@ -20,6 +20,12 @@ export class WeberProfileError extends Error {
   }
 }
 
+export class APIError extends WeberProfileError {
+  constructor(message, name, operation, status) {
+    super(message, name, operation, status);
+  }
+}
+
 export class NotFoundError extends WeberProfileError {
   constructor(resource, id) {
     super(
@@ -59,13 +65,8 @@ export class AuthorizationError extends WeberProfileError {
   }
 }
 export class RateLimitError extends WeberProfileError {
-  constructor(message){
-    super(
-      message,
-      "RateLimit",
-      {},
-      429
-    )
+  constructor(message) {
+    super(message, "RateLimit", {}, 429);
   }
 }
 export class OORTError extends WeberProfileError {
@@ -76,7 +77,7 @@ export class OORTError extends WeberProfileError {
       { originalError: originalError.Resource },
       status,
     );
-    this.code = code
+    this.code = code;
   }
 }
 export class EmailError extends WeberProfileError {

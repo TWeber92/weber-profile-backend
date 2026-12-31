@@ -11,8 +11,11 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1158.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "fast-xml-parser": "^4.5.7",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "extensionless": "^2.0.6",
