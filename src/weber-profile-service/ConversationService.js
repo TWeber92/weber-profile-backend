@@ -14,7 +14,7 @@ export class ConversationService {
         new ParameterError("conversationId is required."),
         "ConversationService.getThread",
       );
-    const key = `conversations/${conversationId}/thread.json`;
+    const key = `conversations/${conversationId}.json`;
     return (await this.#repo.getConversation(key)) ?? [];
   }
 
@@ -24,7 +24,7 @@ export class ConversationService {
         new ParameterError("conversationId is required."),
         "ConversationService.getState",
       );
-    const key = `conversations/${conversationId}/state.json`;
+    const key = `conversations/${conversationId}.json`;
     return await this.#repo.getTaskState(key);
   }
 
