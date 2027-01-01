@@ -17,16 +17,36 @@ export class Logger {
 
   static setup() {
     Logger.on("error", (data) => {
-      console.error(`🔴 [ERROR] ${Logger.log(data.message, data.meta)}`);
+      const entry = Logger.log(data.message, data.meta);
+      const { message, trace, ...rest } = JSON.parse(entry);
+      console.groupCollapsed(`🔴 [ERROR] ${message}`);
+      console.log(rest);
+      if (trace) console.log(trace.replaceAll(`${location.origin}/`, ""));
+      console.groupEnd();
     });
     Logger.on("warn", (data) => {
-      console.warn(`🟡 [WARN] ${Logger.log(data.message, data.meta)}`);
+      const entry = Logger.log(data.message, data.meta);
+      const { message, trace, ...rest } = JSON.parse(entry);
+      console.groupCollapsed(`🟡 [WARN] ${message}`);
+      console.log(rest);
+      if (trace) console.log(trace.replaceAll(`${location.origin}/`, ""));
+      console.groupEnd();
     });
     Logger.on("info", (data) => {
-      console.info(`🔵 [INFO] ${Logger.log(data.message, data.meta)}`);
+      const entry = Logger.log(data.message, data.meta);
+      const { message, trace, ...rest } = JSON.parse(entry);
+      console.groupCollapsed(`🔵 [INFO] ${message}`);
+      console.log(rest);
+      if (trace) console.log(trace.replaceAll(`${location.origin}/`, ""));
+      console.groupEnd();
     });
     Logger.on("debug", (data) => {
-      console.debug(`🟣 [DEBUG] ${Logger.log(data.message, data.meta)}`);
+      const entry = Logger.log(data.message, data.meta);
+      const { message, trace, ...rest } = JSON.parse(entry);
+      console.groupCollapsed(`🟣 [DEBUG] ${message}`);
+      console.log(rest);
+      if (trace) console.log(trace.replaceAll(`${location.origin}/`, ""));
+      console.groupEnd();
     });
   }
 
