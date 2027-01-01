@@ -23,6 +23,8 @@ export class ConversationRepository {
     try {
       return await this.#storage.getObject(key);
     } catch (error) {
+      console.log(error.code);
+      
       if (error.code === "NoSuchKey") return TASK_STATE_TEMPLATE;
       throw error;
     }
