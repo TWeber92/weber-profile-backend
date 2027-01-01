@@ -24,16 +24,19 @@ export class MCP {
     this.#MCPClient = this.#createClient();
   }
   get client() {
+  console.log("canary");
     return this.#MCPClient;
   }
 
   #createServer() {
+  console.log("canary");
     return new McpServer({
       name: "portfolio-assistant",
       version: "1.0.0",
     });
   }
   #createClient() {
+  console.log("canary");
     return new Client({
       name: "portfolio-ai-worker",
       version: "1.0.0",
@@ -41,6 +44,7 @@ export class MCP {
   }
 
   #buildClients() {
+  console.log("canary");
     const baseUrls = {
       github: "https://api.github.com",
     };
@@ -49,16 +53,19 @@ export class MCP {
   }
 
   #buildTools() {
+  console.log("canary");
     const repo = new Repository(this.#clients.github);
     const service = new Service(repo);
     return new Controller(service);
   }
   #buildConversation() {
+  console.log("canary");
     const repo = new ConversationRepository(this.#storage);
     const service = new ConversationService(repo);
     return new ConversationController(service);
   }
   #registerTools() {
+  console.log("canary");
     const tools = this.#controllers.tools;
     const documentation = tools.getDocumentation();
     this.#MCPServer.registerTool(
@@ -68,6 +75,7 @@ export class MCP {
     );
   }
   async intialize() {
+  console.log("canary");
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
     await Promise.all([
