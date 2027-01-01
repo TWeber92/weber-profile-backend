@@ -15,7 +15,7 @@ export class ConversationService {
         "ConversationService.getThread",
       );
     const key = `conversations/${conversationId}.json`;
-    return (await this.#repo.getConversation(key)) ?? [];
+    return (await this.#repo.getConversation(key));
   }
 
   async getConversationState(conversationId) {

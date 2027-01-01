@@ -31,8 +31,11 @@ export const handler = async (event, env) => {
   const main = new Main(env);
   const controller = main.conversationController;
   await controller.getConversationThread(req, res);
+  console.log(responseBody);
+  
   req.body.thread = responseBody;
   await controller.getConversationState(req, res);
+  console.log(responseBody);
   req.body.state = responseBody;
   const mcp = new MCP().intialize();
   const client = mcp.client;
