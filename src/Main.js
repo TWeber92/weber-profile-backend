@@ -12,6 +12,8 @@ import { Logger } from "./weber-profile-utilities/Logger";
 
 export class Main {
   constructor(env) {
+    console.log(env);
+    
     Logger.setup();
     this.#oort = new OORTStorageClient(
       env.FULA_JWT,
