@@ -32,15 +32,17 @@ export const handler = async (event, env) => {
   const controller = main.conversationController;
   await controller.getConversationThread(req, res);
   console.log(responseBody);
-  
+
   req.body.thread = responseBody;
   await controller.getConversationState(req, res);
   console.log(responseBody);
   req.body.state = responseBody;
   const mcp = new MCP().intialize();
   const client = mcp.client;
+  console.log("canary");
 
   const { tools: mcpTools } = await client.listTools();
+  console.log("canary");
 
   const tools = mcpTools.map((tool) => ({
     type: "function",
@@ -50,6 +52,7 @@ export const handler = async (event, env) => {
       parameters: tool.inputSchema,
     },
   }));
+  console.log("canary");
 
   const getMessages = () => [
     ...AGENT_THREAD,
@@ -117,7 +120,10 @@ export const handler = async (event, env) => {
       const messages = getMessages(); //req.body.thread
       let complete = false;
       let max = 5;
+      console.log(tools);
+      console.log(messages);
       while (!complete) {
+        console.log("canary");
         const response = await getResponse(messages, tools);
         const assistantMessage = response.choices[0].message;
         const toolCalls = assistantMessage.tool_calls;
