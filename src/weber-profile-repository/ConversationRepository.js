@@ -1,3 +1,5 @@
+import { TASK_STATE_TEMPLATE } from "../weber-profile-enum/AgentSystem";
+
 export class ConversationRepository {
   constructor(client) {
     this.#storage = client;
@@ -5,11 +7,29 @@ export class ConversationRepository {
 
   #storage;
 
-  
   async getConversation(key) {
-    return await this.#storage.getObject(key);
+    try {
+      return await this.#storage.getObject(key);
+    } catch (error) {
+      if (error.code === "NoSuchKey") return [];
+      throw error;
+    }
   }
   async putConversation(key, data) {
     return await this.#storage.putObject(key, data);
   }
+
+  async getTaskState(key) {
+    try {
+      return await this.#storage.getObject(key);
+    } catch (error) {
+      if (error.code === "NoSuchKey") return TASK_STATE_TEMPLATE;
+      throw error;
+    }
+  }
+  
+  async putTaskState(key, data) {
+    return await this.#storage.putObject(key, data);
+  }
+
 }

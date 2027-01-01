@@ -25,7 +25,7 @@ export class ConversationService {
         "ConversationService.getState",
       );
     const key = `conversations/${conversationId}/state.json`;
-    return await this.#repo.getConversation(key);
+    return await this.#repo.getTaskState(key);
   }
 
   async putConversationThread(conversationId, entries) {
@@ -35,7 +35,7 @@ export class ConversationService {
         "ConversationService.updateThread",
       );
     const key = `conversations/${conversationId}/thread.json`;
-    const thread = await this.getConversation(conversationId);
+    const thread = await this.getConversationThread(conversationId);
     const updatedThread = [
       ...thread,
       ...(Array.isArray(entries) ? entries : [entries]),
@@ -51,12 +51,12 @@ export class ConversationService {
         "ConversationService.updateState",
       );
     const key = `conversations/${conversationId}/state.json`;
-    const currentState = await this.getConversation(conversationId);
+    const currentState = await this.getConversationThread(conversationId);
     const updatedState = {
       ...(currentState ?? {}),
       ...updates,
     };
-    await this.#repo.putConversation(key, updatedState);
+    await this.#repo.getTaskState(key, updatedState);
     return updatedState;
   }
 }
