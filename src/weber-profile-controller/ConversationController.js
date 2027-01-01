@@ -7,6 +7,8 @@ export class ConversationController {
 
   async getConversationThread(req, res) {
     const { conversationId } = req.body;
+    console.log(conversationId);
+    
     const result = await this.#service.getConversationThread(conversationId);
     res.status(200).json({ data: result });
   }
